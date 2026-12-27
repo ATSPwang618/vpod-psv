@@ -26,6 +26,7 @@ void pl_prev(void);                       /* restarts the track if more than 3 s
 void pl_seek(double sec);
 void pl_set_shuffle(bool on);
 void pl_cycle_repeat(void);
+void pl_set_repeat(int mode);              /* REPEAT_OFF / REPEAT_ALL / REPEAT_ONE */
 void pl_tick(void);                       /* once per frame: advances at the end of a track */
 
 bool  pl_active(void);                    /* something is loaded */

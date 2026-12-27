@@ -24,8 +24,8 @@ set(CMAKE_C_FLAGS_RELEASE "-O2")
 set(VITA_APP_NAME "Vpod")
 set(VITA_TITLEID  "PPODV0001")
 # One version for the whole app: the About screen, the log and the Vita's param.sfo (##.##).
-set(APP_VERSION 1.24-net-stage17)
-set(VITA_VERSION  "01.24")
+set(APP_VERSION 1.25-net-stage18)
+set(VITA_VERSION  "01.25")
 add_compile_definitions(MIXTAPE_VERSION="${APP_VERSION}")
 # Public builds read the NetEase cookie from ux0:/data/Vpod/cookie.txt.
 # This opt-in is only for local/private test builds and must stay OFF for any

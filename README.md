@@ -21,6 +21,7 @@
 - **网易云音乐**：使用自己的网易云 Cookie 登录，浏览歌单与最近播放；支持动态专辑封面、在线歌词、封面/元数据缓存，以及标准 128 / 较高 192 / 极高 320 kbps 三档 MP3 音质。
 - **本地音乐**：扫描 `ux0:/data/music/`（可在设置中更换），支持专辑封面、同名 `.lrc` 歌词、最近添加，以及 MP3、FLAC、WAV、Ogg Vorbis 等格式。
 - **iPod 风界面**：iPod 风格菜单、右侧动态封面、带倒影的 CoverFlow 立体封面切换、正在播放页六行滚动歌词、进度条与触摸控制。
+- **三种播放模式**：正在播放页左下角的单个「播放模式」按钮（或按 START）依次切换 **列表循环 → 随机播放 → 单曲循环**；状态会保存，换歌单后继续沿用。
 - **下载到本地**：正在播放网易云在线歌曲时按 **□**，保存为 `音乐文件夹/<歌手>/<专辑>/<歌名>.mp3`，并附带同名封面、歌词和 `.meta` 元数据；下载文件与 `ux0:/data/Vpod/cache/` 分开，清理缓存不会删除。
 - **缓存上限**：在线缓存最多 100 首，设置 → 曲库 → 清理缓存可一次清空；在线封面走小图缓存，歌单 JSON 本地缓存。
 - **按键提示**：○ 确认 / 打开 / 播放，× 取消 / 返回 / 收起 / 退出，□ 下载到本地或重新扫描（视页面而定），START 打开设置。
@@ -31,7 +32,7 @@
 
 ## 安装
 
-从本仓库的 **Releases** 下载最新版公开 VPK，用 VitaShell 安装即可。最新版直链：[Vpod_v1.24-net17.vpk](https://github.com/YAKKIIIIII/vpod-psv/releases/download/v1.24-net17/Vpod_v1.24-net17.vpk)（或查看 [所有 Releases](https://github.com/YAKKIIIIII/vpod-psv/releases)）。标题 ID 为 `PPODV0001`，可直接覆盖安装旧版。
+从本仓库的 **Releases** 下载最新版公开 VPK，用 VitaShell 安装即可。最新版直链：[Vpod_v1.25-net18.vpk](https://github.com/YAKKIIIIII/vpod-psv/releases/download/v1.25-net18/Vpod_v1.25-net18.vpk)（或查看 [所有 Releases](https://github.com/YAKKIIIIII/vpod-psv/releases)）。标题 ID 为 `PPODV0001`，可直接覆盖安装旧版。
 
 - 公开 VPK **不包含任何人的 Cookie**。
 - 自 v1.23 起用户数据目录为 `ux0:/data/Vpod/`：`settings.txt`、`cache/`、`quality.txt`、`cookie.txt` 和曲库缓存都在这里。旧版 `ux0:/data/PocketPod/` 不再读取。
@@ -61,7 +62,7 @@ bash ./run_mixtape_build.sh
 
 - 公开构建默认 `POCKETPOD_PRIVATE_COOKIE=OFF`，不编入、不携带 Cookie。
 - 仓库中不存在 `netease_cookie_private.h`。如自行进行本地私有测试，请把自有 Cookie 头放在仓库外，并用 `-DPOCKETPOD_PRIVATE_COOKIE=ON` 与 `-DPOCKETPOD_PRIVATE_COOKIE_DIR=...` 指向它；**不要提交或分发这种构建**。
-- 版本定义在 `Mixtape/CMakeLists.txt`：当前 `APP_VERSION 1.24-net-stage17`、`VITA_VERSION "01.24"`。
+- 版本定义在 `Mixtape/CMakeLists.txt`：当前 `APP_VERSION 1.25-net-stage18`、`VITA_VERSION "01.25"`。
 - 重新生成壁纸 / 图标 / LiveArea 素材：`python Mixtape/tools/make_vpod_branding.py`（需要 Pillow 和 numpy）。注意 `Mixtape/sce_sys` 下的三张 LiveArea 图必须是 8-bit 索引调色板 PNG。
 
 ## 免责声明与许可

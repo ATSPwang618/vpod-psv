@@ -129,7 +129,7 @@ static bool pp_poll_online_queue(void)
     while (loops++ < 8 && ns_queue_take_path(path, sizeof path, &first, &idx)) {
         if (first) {
             const char *one[1] = { path };
-            pl_play(one, 1, 0, false);
+            pl_play(one, 1, 0, pl_shuffle());   /* keep the selected playback mode */
             mixtape_open_player();
             started = true;
         } else {
@@ -1074,7 +1074,7 @@ void pp_browse(void)
         char ready[512];
         if (ns_take_play_ready(ready, sizeof ready)) {
             const char *paths[1] = { ready };
-            pl_play(paths, 1, 0, false);
+            pl_play(paths, 1, 0, pl_shuffle());
             mixtape_open_player();
             return;
         }
@@ -1291,7 +1291,7 @@ void pp_browse(void)
                 ns_queue_cancel();
                 static const char *paths[PP_VIEW_MAX];
                 for (int i = 0; i < pp_ntracks; i++) paths[i] = g_lib->tracks[pp_tracks[i]].path;
-                pl_play(paths, pp_ntracks, shown, false);
+                pl_play(paths, pp_ntracks, shown, pl_shuffle());
                 mixtape_open_player();
             }
             return;
@@ -1599,6 +1599,40 @@ void pp_download_tick(void)
     }
 }
 
+/* One button cycles Vpod's three playback modes.  The player stores shuffle
+ * and repeat separately for the original Mixtape UI; here only these three
+ * combinations are exposed, so the button always has an unambiguous state. */
+enum { PP_PLAY_LIST, PP_PLAY_RANDOM, PP_PLAY_SINGLE, PP_PLAY_MODE_COUNT };
+static const char *const pp_play_mode_name[PP_PLAY_MODE_COUNT] = { "列表循环", "随机播放", "单曲循环" };
+
+static int pp_play_mode(void)
+{
+    if (pl_repeat() == REPEAT_ONE) return PP_PLAY_SINGLE;
+    if (pl_shuffle()) return PP_PLAY_RANDOM;
+    return PP_PLAY_LIST;
+}
+
+static void pp_apply_play_mode(int mode)
+{
+    if (mode == PP_PLAY_RANDOM) {
+        pl_set_shuffle(true);
+        pl_set_repeat(REPEAT_ALL);
+    } else if (mode == PP_PLAY_SINGLE) {
+        pl_set_shuffle(false);
+        pl_set_repeat(REPEAT_ONE);
+    } else {
+        pl_set_shuffle(false);
+        pl_set_repeat(REPEAT_ALL);
+    }
+}
+
+static void pp_cycle_play_mode(void)
+{
+    int mode = (pp_play_mode() + 1) % PP_PLAY_MODE_COUNT;
+    pp_apply_play_mode(mode);
+    as_toast_show(AS_TOAST_INFO, pp_play_mode_name[mode]);
+}
+
 void pp_now(void)
 {
     (void)pp_poll_online_queue();
@@ -1607,9 +1641,14 @@ void pp_now(void)
     if (!n) { pop(); return; }
     pp_refresh_online_nowinfo(n);
     bool can_save_local = pp_save_cache_audio(n->path);
+    if (pl_repeat() == REPEAT_OFF) pl_set_repeat(REPEAT_ALL);   /* old queues: start as 列表循环 */
     const char *show_title = n->title, *show_artist = n->artist, *show_album = n->album;
     if (pp_numeric_title(show_title)) { show_title = "正在读取歌曲信息…"; show_artist = ""; show_album = ""; }
     if (as_pressed(AS_BACK) || as_pressed(AS_TRIANGLE)) { pop(); return; }
+    const AsRect mode_rect = as_rect(56, 455, 152, 42);
+    bool mode_tapped = as_touch_item(as_id("pp.now.mode"), mode_rect, 0) == AS_G_TAP;
+    bool mode_pressed = as_touch_pressed(as_id("pp.now.mode"));
+    if (as_pressed(AS_START) || mode_tapped) pp_cycle_play_mode();
     if (as_pressed(AS_CONFIRM)) pl_toggle();
     if (as_pressed(AS_SQUARE) && can_save_local) pp_save_to_local(n);
     if (as_nav(AS_L)) pl_prev();
@@ -1650,6 +1689,18 @@ void pp_now(void)
         as_tri(BCX - 9, BCY - 10, BCX - 9, BCY + 10, BCX + 11, BCY, PP_WHITE);
     }
 
+    /* Playback-mode button: list loop -> shuffle -> single loop.  It sits
+     * in the unused left side of the bottom console, level with play/pause. */
+    int play_mode = pp_play_mode();
+    AsColor mode_ink = as_hex(0x1D60C6);
+    as_fill(mode_rect, 21, mode_pressed ? as_hex(0xD5E7FB) : as_hex(0xEAF3FD));
+    as_stroke(mode_rect, 21, 1.4f, as_hex(0xBFD9F5));
+    float mode_icon_x = mode_rect.x + 26;
+    if (play_mode == PP_PLAY_RANDOM) as_icon_shuffle(mode_icon_x, BCY, 22, mode_ink);
+    else as_icon_repeat(mode_icon_x, BCY, 22, mode_ink);
+    as_text(pp_play_mode_name[play_mode], mode_rect.x + 45,
+            as_text_center_y(BCY, 20, AS_W_SEMIBOLD), 20, AS_W_SEMIBOLD, mode_ink, AS_AL_LEFT);
+
     /* Freed upper-right area becomes a six-line lyric column.  The larger
      * cover stays left; title block is top-right; lyrics run down to the
      * bottom console. */
@@ -1673,12 +1724,9 @@ void pp_now(void)
     }
     const char *hint = playing ? "←→ 快退/快进   ↑↓ 音量   L/R 切歌   ○ 暂停   × 返回"
                                : "←→ 快退/快进   ↑↓ 音量   L/R 切歌   ○ 播放   × 返回";
-    if (can_save_local) {
-        char h[240];
-        snprintf(h, sizeof h, "%s   □ %s", hint,
-                 SDL_AtomicGet(&pp_save_state) == 1 ? "正在保存…" : "下载到本地");
-        as_text(h, 480, 514, 18, AS_W_MEDIUM, as_hex(0x4C525A), AS_AL_CENTER);
-    } else {
-        as_text(hint, 480, 514, 18, AS_W_MEDIUM, as_hex(0x4C525A), AS_AL_CENTER);
-    }
+    const char *save_hint = can_save_local
+        ? (SDL_AtomicGet(&pp_save_state) == 1 ? "   □ 正在保存…" : "   □ 下载到本地") : "";
+    char h[320];
+    snprintf(h, sizeof h, "%s   START 切换模式%s", hint, save_hint);
+    as_text(h, 480, 514, 18, AS_W_MEDIUM, as_hex(0x4C525A), AS_AL_CENTER);
 }

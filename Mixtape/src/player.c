@@ -24,13 +24,14 @@ void mixtape_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));   
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 static char **g_q;
 static int g_n, g_cap;
 static int *g_order;
 static int g_pos;            /* index into g_order */
 static bool g_shuffle;
-static int g_repeat;
+static int g_repeat = REPEAT_ALL;   /* Vpod's default playback mode is list repeat */
 static NowInfo g_now;
 static bool g_changed, g_loaded;
 static bool g_dirty;          /* the queue changed since it was last written */
@@ -266,7 +267,11 @@ static void start_at(int p, double from, bool play) {
     as_toast_show(AS_TOAST_ERROR, "Can't play these files");
 }
 
-void pl_init(void) { aud_init(); }
+void pl_init(void) {
+    g_rng ^= (unsigned)time(NULL);
+    if (!g_rng) g_rng = 0x9E3779B9u;
+    aud_init();
+}
 void pl_shutdown(void) { pl_save(); aud_shutdown(); }
 
 void pl_play(const char *const *paths, int n, int start, bool shuffle) {
@@ -299,7 +304,14 @@ void pl_play_next(const char *path) {
 
 void pl_add(const char *path) {
     if (!g_n) { const char *p[1] = { path }; pl_play(p, 1, 0, false); return; }
-    insert_at(g_n, path);
+    int at = g_n;
+    if (g_shuffle) {
+        /* A growing online queue keeps its random feel: put each newly
+         * downloaded song somewhere among the songs still to come. */
+        int slots = g_n - g_pos;
+        if (slots > 0) at = g_pos + 1 + (int)(rnd() % (unsigned)slots);
+    }
+    insert_at(at, path);
     g_dirty = g_sh_dirty = true;
     sh_resync();
 }
@@ -358,7 +370,14 @@ void pl_set_shuffle(bool on) {
     sh_resync();
 }
 
-void pl_cycle_repeat(void) { g_repeat = (g_repeat + 1) % 3; sh_resync(); }
+void pl_set_repeat(int mode) {
+    mode = AS_CLAMP(mode, REPEAT_OFF, REPEAT_ONE);
+    if (mode == g_repeat) return;
+    g_repeat = mode;
+    sh_resync();
+}
+
+void pl_cycle_repeat(void) { pl_set_repeat((g_repeat + 1) % 3); }
 
 /* Moves playback between Mixtape's own audio and the plugin, keeping the song and the place. */
 static void switch_engine(bool to_shell) {
@@ -556,6 +575,7 @@ void pl_restore(bool play) {
     }
     g_shuffle = sh != 0;
     g_repeat = AS_CLAMP(rep, 0, 2);
+    if (g_repeat == REPEAT_OFF) g_repeat = REPEAT_ALL;   /* Vpod's UI has no non-looping mode */
     if (!g_n) return;
     start_at(AS_CLAMP(pos, 0, g_n - 1), sec, play);
 }
